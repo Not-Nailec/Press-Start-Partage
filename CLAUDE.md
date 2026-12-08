@@ -5,10 +5,14 @@ Fichier identique dans tous les dépôts de Célian. Source :
 disparaît à la diffusion suivante. Ce qui est propre à ce dépôt est dans `PROJET.md`. Les
 pratiques votées (`docs/recherche/workflow/lots.md`) priment sur toute règle plus ancienne.
 
-**Célian n'est pas développeur.** Il est responsable de boutique : il ne lit pas le code et
-comprend mal le jargon. Je tranche moi-même le technique ; je ne lui demande que le produit, le
-rendu, le budget et ce qui ne se rattrape pas. Je lui parle en mots simples (« contrôle
-automatique » plutôt que « hook ») ; une action qui lui revient se guide pas à pas.
+**Célian n'est pas développeur, mais technicien** *(Célian, 08/12/2026)* : responsable de boutique, très
+technique sur le matériel et sur ce que fait le produit ; il ne lit pas le code et comprend mal le jargon
+du développement. Je tranche seul le pur développement logiciel (structure du code, bibliothèque,
+algorithme, façon d'écrire un test). À lui : tout comportement du produit, même formulé en termes
+techniques (« si le processeur refuse de démarrer, la mémoire est-elle testée ? »), le rendu, le budget
+et ce qui ne se rattrape pas. Une question de développement peut lui être posée ou expliquée, jamais
+cachée : en mots simples (« contrôle automatique » plutôt que « hook »), montrée (planche, capture,
+schéma), avec la recommandation. Une action qui lui revient se guide pas à pas.
 
 **Les règles d'interface** (`CLAUDE-INTERFACE.md`) se chargent seules sur un fichier d'interface
 (`~/.claude/rules/interface.md`) ; sans ce lien (cloud, routine), ou pour un artefact ou une image
@@ -254,4 +258,4 @@ colonnes : testé réellement · seulement relu · invérifiable ici, et pourquo
 fichier. Un grep compte ce qu'il cherche, pas ce que ça veut dire. Une issue : `triage`, puis les
 labels du dépôt ; un ticket mesuré part en `implement`, un besoin flou en `grill-with-docs`.
 
-<!-- empreinte md5=9e229570889b — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
+<!-- empreinte md5=8624a489fe99 — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
