@@ -15,6 +15,13 @@ import { nomsSansLigne } from './zone-revue.mjs';
 export const DOSSIER = 'docs/tranches/';
 export const DECLARATION = 'tranche.json';
 
+// Un contrôle de fin qui borne ses chemins (`si`) est sauté quand la tranche n'en touche aucun (Célian, 23/10/2026) ;
+// la règle se calcule sur les fichiers, jamais sur la parole de l'agent. Toucher aux règles du saut fait tout tourner.
+export const SAUTE = 'sauté (chemins non touchés)';
+const REGLES_DU_SAUT = [DECLARATION, 'outils/claude/hooks/tranche.mjs', 'outils/claude/hooks/proces-verbal.mjs'];
+// Seule une liste non vide borne un contrôle : `[]` le sauterait toujours, une chaîne ferait lever le juge.
+export const sautable = (c, fichiers) => Array.isArray(c.si) && c.si.length > 0 && !fichiers.some((f) => REGLES_DU_SAUT.includes(f) || c.si.some((p) => f.startsWith(p)));
+
 // Sans les GIT_* hérités : lancé depuis un hook git, GIT_DIR ferait viser à `git -C` le dépôt du hook (04/10).
 // Sans NODE_TEST_CONTEXT non plus : un contrôle `node --test` lancé depuis un test rendrait ses résultats au parent
 // et sortirait à 0, même rouge (constaté sur le test de #222). PS_SOUS_TEST le remplace : l'enfant se sait encore sous test.
@@ -30,8 +37,29 @@ export const ENV_PROPRE = {
 // part sans contrôle (contrôle 26, « le doute refuse »). Dépassé, git lève une erreur ETIMEDOUT : le juge la refuse.
 export const DELAI_GIT = 15_000;
 let delaiCourant = () => DELAI_GIT;
-/** Le délai (ms) de l'appel `git <a>` : DELAI_GIT, sauf couture de test. */
-export const delaiDeGit = (a) => delaiCourant(a);
+// L'échéance commune à tous les git d'un contrôle (#301) : un crochet coupé à 20 s ne doit pas mourir de deux git lents à 15 s.
+// Passée, le git suivant lève sans être lancé, et le contrôle refuse (le doute refuse). Elle ne fait que se rapprocher.
+let echeance = Infinity;
+/**
+ * Ce que git répond quand il ne lit pas `dossier` (première ligne, en anglais forcé pour ne pas dépendre de la langue), ou
+ * null s'il le lit. Le code 128 vaut aussi pour une configuration illisible, un `.git` corrompu ou un propriétaire douteux
+ * (`safe.directory`) : seul « pas un dépôt » laisse passer, le reste refuse avec ce motif (#301).
+ */
+export function refusDeGit(dossier) {
+  let delai;
+  try { delai = delaiDeGit(['rev-parse', '--git-dir']); } catch { return "pas de réponse dans l'échéance du contrôle"; } // appelé dans un catch : ne lève pas
+  const r = spawnSync('git', ['-C', dossier, 'rev-parse', '--git-dir'], { encoding: 'utf8', env: { ...ENV_PROPRE, LC_ALL: 'C', LANGUAGE: 'C' }, timeout: delai });
+  return r.status === 0 ? null : ((r.stderr ?? '').split('\n').find(Boolean) ?? `code ${r.status}`).replace(/^fatal: /, '');
+}
+export const horsDepot = (dossier) => /not a git repository/i.test(refusDeGit(dossier) ?? '');
+
+export function echeanceGit(ms) { echeance = Math.min(echeance, Date.now() + ms); }
+/** Le délai (ms) de l'appel `git <a>` : DELAI_GIT, sauf couture de test, borné par l'échéance du contrôle. */
+export const delaiDeGit = (a) => {
+  const reste = echeance - Date.now();
+  if (reste <= 0) throw Object.assign(new Error('échéance du contrôle dépassée'), { code: 'ETIMEDOUT' });
+  return Math.max(1, Math.min(delaiCourant(a), reste));
+};
 /**
  * Couture de test : un délai plus court, pour prouver qu'un git qui bloque refuse sans attendre 15 s. `delai` : des ms, ou une
  * fonction des arguments de git qui rend des ms (ou undefined pour le délai normal). Jamais plus long que DELAI_GIT. Rend la
@@ -90,7 +118,9 @@ function trace(d, ...commits) {
  */
 function zonesSansTrace(d, base, tete, touchees) {
   const chemin = trace(d, base); // celle du départ de la tranche sur main, sinon le chemin par défaut : jamais celle de la tranche
-  const lignes = git(d, '-c', 'core.quotepath=false', 'diff', `${base}..${tete}`, '--', chemin).split('\n')
+  // Trace en dossier : son mode d'emploi n'est pas une fiche (même règle que garde-securite).
+  const fiches = chemin.endsWith('.md') ? [chemin] : [chemin, `:(exclude)${chemin.replace(/\/?$/, '/')}README.md`];
+  const lignes = git(d, '-c', 'core.quotepath=false', 'diff', `${base}..${tete}`, '--', ...fiches).split('\n')
     .filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
   return { chemin, manquantes: nomsSansLigne(touchees, lignes) };
 }
@@ -117,7 +147,19 @@ export function juger(d, base, tete = 'HEAD') {
   }
 }
 
+// Voie « notes seules » (Célian, 20/10/2026) : une tranche qui n'ajoute ou ne retouche que des notes `docs/recherche/*.md`
+// (une routine de recherche) n'a rien que la fin de tranche sache contrôler, et le cloud ne peut pas la lancer. Liste
+// fermée : des `.md`, jamais les pratiques votées (`workflow/lots.md`, qui priment sur les règles), ni suppression ni
+// renommage ; le filet garde son scan des secrets.
+const NOTE = /^docs\/recherche\/(?:[^/]+\/)*[^/]+\.md$/;
+const VOTES = 'docs/recherche/workflow/lots.md';
+function notesSeules(d, base, tete) {
+  const lignes = git(d, '-c', 'core.quotepath=false', 'diff', '--name-status', '--no-renames', base, tete).split('\n').filter(Boolean);
+  return lignes.length > 0 && lignes.every((l) => /^[AM]\t/.test(l) && NOTE.test(l.slice(2)) && l.slice(2) !== VOTES);
+}
+
 function jugerSansFilet(d, base, tete) {
+  if (notesSeules(d, base, tete)) return { accepte: true, manques: [], notes: true };
   const refus = (...m) => ({ accepte: false, manques: m });
   // Celui qui désigne un commit de la tranche, du plus récent au plus ancien : celui que la fin de tranche vient d'écrire ;
   // un procès-verbal d'une autre branche désigne un commit hors de la plage. Sur GitHub, la tête est détachée : le juge ne
@@ -158,15 +200,23 @@ function jugerSansFilet(d, base, tete) {
   }
 
   // Les contrôles : ceux que déclarent main et le commit désigné, réunis (la tranche en ajoute, elle n'en retire
-  // pas), chacun « réussi » une seule fois dans le tableau de la section « Contrôles ».
+  // que par `retires`, ci-dessous), chacun « réussi » une seule fois dans le tableau de la section « Contrôles ».
   const aBase = declares(d, base), aDesigne = declares(d, designe);
   if (!aBase && !aDesigne) return refus(...manques, `le dépôt ne déclare pas ses contrôles de fin de tranche (${DECLARATION} absent ou illisible)`);
   const tableau = texte.split(/^## Contrôles[ \t]*$/m)[1]?.split(/^## /m)[0] ?? '';
   const lignes = [...tableau.matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$/gm)];
-  for (const nom of new Set([...(aBase ?? []), ...(aDesigne ?? [])])) {
+  // Seule exception (Célian, 23/10/2026) : un contrôle de main qu'un commit de la tranche retire nommément, en tête
+  // de ligne : « Retrait du contrôle « X » : décision de Célian … ». Lu dans la tranche seule, rien ne reste dans main
+  // pour couvrir un retrait futur ; la PR touche tranche.json, et garde-fusion la laisse à Célian.
+  const retires = new Set([...git(d, 'log', '--format=%B', `${base}..${designe}`)
+    .matchAll(/^Retrait du contrôle « ([^»\n]+) » : décision de Célian\b/gm)].map((m) => m[1]));
+  // Un « sauté » ne compte que si le juge, sur la déclaration de main et les fichiers de la tranche, le trouve sautable.
+  const sautes = new Set((lireJson(d, base, DECLARATION)?.fin ?? []).filter((c) => sautable(c, [...dansLaTranche])).map((c) => c.nom));
+  // Déclaration illisible dans la tranche : on ne sait pas si le contrôle est parti, aucune exemption.
+  for (const nom of new Set([...(aBase ?? []).filter((n) => !(aDesigne && retires.has(n))), ...(aDesigne ?? [])])) {
     const siens = lignes.filter((m) => m[1] === nom).map((m) => m[2]);
     if (siens.length > 1) manques.push(`contrôle « ${nom} » : écrit deux fois`);
-    else if (siens[0] !== 'réussi') manques.push(`contrôle « ${nom} » : ${siens[0] ?? 'absent du procès-verbal'}`);
+    else if (siens[0] !== 'réussi' && !(siens[0] === SAUTE && sautes.has(nom))) manques.push(`contrôle « ${nom} » : ${siens[0] ?? 'absent du procès-verbal'}`);
   }
 
   // La trace de revue de sécurité : une ligne par zone touchée, ajoutée dans la tranche.
@@ -239,14 +289,15 @@ export function cheminDuPv(d, base) {
  * Range le rapport de relecture (sections « ## Standards » et « ## Spec ») dans la section « Relecture » du procès-verbal,
  * en remplaçant la précédente. Refuse un modèle plus faible que celui qu'exige la tranche. Rend le chemin écrit.
  */
-export function rangerRelecture(d, rapport, par) {
+// `chemin` : celui que la fin de tranche a déjà écrit ; recalculé, il suivait un main avancé entre-temps par une autre session.
+export function rangerRelecture(d, rapport, par, chemin) {
   const base = depart(d);
   if (!base) throw new Error('branche principale du distant introuvable : lance `git fetch`');
   const exige = modeleExige(d, base);
   if (exige.modele === 'opus' && par !== 'opus') throw new Error(`la tranche touche une zone de sécurité (${exige.zones.join(', ')}) : la relecture doit être faite par opus`);
   const corps = rapport.replace(/\r\n/g, '\n').replace(/^#{1,2} /gm, '### ').trim(); // aucun titre du rapport ne sort de la section
   const section = `## Relecture\n\nModèle : ${par}\n\n${corps}\n`;
-  const chemin = cheminDuPv(d, base);
+  chemin ??= cheminDuPv(d, base);
   const fichier = join(d, chemin);
   const ancien = existsSync(fichier) ? readFileSync(fichier, 'utf8').replace(/\r\n/g, '\n') : `# Procès-verbal · ${git(d, 'rev-parse', '--abbrev-ref', 'HEAD')}\n`;
   const [avant, reste = ''] = ancien.split(/^## Relecture[ \t]*$/m);
@@ -270,7 +321,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const [base, tete] = [args[k + 1], args[k + 2]];
       if (![base, tete].every((s) => /^[0-9a-f]{7,40}$/.test(s ?? ''))) throw new Error('--juger <base> <tête> : deux commits');
       const verdict = juger(dossier, git(dossier, 'merge-base', base, tete), tete);
-      if (verdict.accepte) { console.log('Procès-verbal complet : la tranche a été vérifiée en local.'); process.exit(0); }
+      if (verdict.accepte) { console.log(verdict.notes ? 'Notes de recherche seules : aucun contrôle de fin de tranche ne les concerne.' : 'Procès-verbal complet : la tranche a été vérifiée en local.'); process.exit(0); }
       console.error(`Procès-verbal incomplet (${DOSSIER}) :\n${verdict.manques.map((m) => `  · ${m}`).join('\n')}`);
       process.exit(1);
     } else if (args.includes('--modele')) {
@@ -308,4 +359,4 @@ function pvsDeLaTranche(d, base, tete) {
   return [...new Set([...recents.filter((f) => nets.has(f)), ...nets])];
 }
 
-// empreinte md5=20c3ea5f3dee — source Press-Start/outils/claude/hooks/proces-verbal.mjs, ne pas éditer ici
+// empreinte md5=6acbbbba5995 — source Press-Start/outils/claude/hooks/proces-verbal.mjs, ne pas éditer ici
