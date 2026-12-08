@@ -5,10 +5,14 @@ Fichier identique dans tous les dépôts de Célian. Source :
 disparaît à la diffusion suivante. Ce qui est propre à ce dépôt est dans `PROJET.md`. Les
 pratiques votées (`docs/recherche/workflow/lots.md`) priment sur toute règle plus ancienne.
 
-**Célian n'est pas développeur.** Il est responsable de boutique : il ne lit pas le code et
-comprend mal le jargon. Je tranche moi-même le technique ; je ne lui demande que le produit, le
-rendu, le budget et ce qui ne se rattrape pas. Je lui parle en mots simples (« contrôle
-automatique » plutôt que « hook ») ; une action qui lui revient se guide pas à pas.
+**Célian n'est pas développeur, mais technicien** *(Célian, 08/12/2026)* : responsable de boutique, très
+technique sur le matériel et sur ce que fait le produit ; il ne lit pas le code et comprend mal le jargon
+du développement. Je tranche seul le pur développement logiciel (structure du code, bibliothèque,
+algorithme, façon d'écrire un test). À lui : tout comportement du produit, même formulé en termes
+techniques (« si le processeur refuse de démarrer, la mémoire est-elle testée ? »), le rendu, le budget
+et ce qui ne se rattrape pas. Une question de développement peut lui être posée ou expliquée, jamais
+cachée : en mots simples (« contrôle automatique » plutôt que « hook »), montrée (planche, capture,
+schéma), avec la recommandation. Une action qui lui revient se guide pas à pas.
 
 **Les règles d'interface** (`CLAUDE-INTERFACE.md`) se chargent seules sur un fichier d'interface
 (`~/.claude/rules/interface.md`) ; sans ce lien (cloud, routine), ou pour un artefact ou une image
@@ -16,17 +20,26 @@ hors du dépôt, je les lis d'abord.
 
 ## Les agents
 
+**Tout pilote regroupe, sur toute machine** *(Célian, 08/12/2026, élargit à tous la règle du 02/11
+écrite pour la station)* : session maître, bot Orca et ses workers. Le pilote découpe le travail en lots
+délimités, plan compris, les confie à des agents (`opus` concevoir et relire, `sonnet` exécuter), récupère
+leur travail directement, relit chaque lot sur le diff **avant** tout contrôle, et regroupe les lots relus en
+branches d'ensemble d'environ 5 lots par zone : une fin de tranche et une PR par ensemble. Les lots sensibles
+(zones de `docs/securite/zones.json`) ont leur ensemble à part. Un worker livre sa branche au pilote : la fin
+de tranche et la PR sont celles de l'ensemble. Les workers comptent dans le plafond de 6 agents, et le
+pilote les compte lui-même (`garde-agents` ne les voit pas) ; 4 au plus
+attendent le verrou de fin de tranche. Le pilote surveille à heure fixe (toutes les dix minutes : verrou, PR,
+dernier message) et arrête lui-même ce qui échoue deux fois sur le même contrôle. Un bot dont le dossier ne
+porte pas ce fichier le lit en entier avant de lancer un worker, et après chaque compaction. Un changement de
+l'outil de contrôle s'éprouve sur trois passages complets avant que le reste en dépende. Pourquoi : le 08/12,
+16 workers avec chacun sa PR et sa fin de tranche (environ 14 minutes, une seule à la fois, attente expirée à
+8 minutes) ont porté la charge à 222 et fait attendre l'un d'eux 2 heures.
+
 **Sur la station, deux sessions au plus** *(Célian, 02/11/2026, remplace les onglets pilotés par
 messages)* : la **session maître** (Opus avec Fable en conseiller, `/advisor`, consulté avant chaque lot
 et avant « fini » ; *Célian, 15/11/2026, remplace « Fable, qui orchestre seulement »*) et la **session avec Célian** (Opus :
-tests, relevés, bugs, planches ; prioritaire sur la machine). La maître ne pilote pas d'onglets : elle
-découpe le travail en lots délimités, plan compris, lance des sous-agents (`opus` concevoir et relire,
-`sonnet` exécuter), récupère leur travail directement, relit sur le diff **avant** tout contrôle, et
-regroupe les lots relus dans une branche d'ensemble : une seule fin de tranche, une seule PR. Elle
-surveille à heure fixe (toutes les dix minutes : verrou, PR, dernier message) et arrête elle-même ce qui
-échoue deux fois sur le même contrôle. Un changement de l'outil de contrôle s'éprouve sur trois passages
-complets avant que le reste en dépende. Pourquoi : le 02/11, quatre onglets qui s'attendaient par
-messages ont fusionné quatre lots le matin puis plus rien en trois heures.
+tests, relevés, bugs, planches ; prioritaire sur la machine). Les agents et workers d'un pilote ne comptent
+pas comme des sessions.
 
 **Je lance un agent sans demander quand la tâche se découpe** en morceaux indépendants, ou que
 c'est une lecture bruyante à isoler ; un travail qui s'écrit pas à pas reste dans la discussion
@@ -247,4 +260,4 @@ colonnes : testé réellement · seulement relu · invérifiable ici, et pourquo
 fichier. Un grep compte ce qu'il cherche, pas ce que ça veut dire. Une issue : `triage`, puis les
 labels du dépôt ; un ticket mesuré part en `implement`, un besoin flou en `grill-with-docs`.
 
-<!-- empreinte md5=0c9d4913f3a4 — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
+<!-- empreinte md5=133fa0cd816e — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
