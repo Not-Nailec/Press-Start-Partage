@@ -26,7 +26,8 @@ délimités, plan compris, les confie à des agents (`opus` concevoir et relire,
 leur travail directement, relit chaque lot sur le diff **avant** tout contrôle, et regroupe les lots relus en
 branches d'ensemble d'environ 5 lots par zone : une fin de tranche et une PR par ensemble. Les lots sensibles
 (zones de `docs/securite/zones.json`) ont leur ensemble à part. Un worker livre sa branche au pilote : la fin
-de tranche et la PR sont celles de l'ensemble. Le plafond de 6 agents compte aussi les workers ; 4 au plus
+de tranche et la PR sont celles de l'ensemble. Les workers comptent dans le plafond de 6 agents, et le
+pilote les compte lui-même (`garde-agents` ne les voit pas) ; 4 au plus
 attendent le verrou de fin de tranche. Le pilote surveille à heure fixe (toutes les dix minutes : verrou, PR,
 dernier message) et arrête lui-même ce qui échoue deux fois sur le même contrôle. Un bot dont le dossier ne
 porte pas ce fichier le lit en entier avant de lancer un worker, et après chaque compaction. Un changement de
@@ -37,7 +38,8 @@ l'outil de contrôle s'éprouve sur trois passages complets avant que le reste e
 **Sur la station, deux sessions au plus** *(Célian, 02/11/2026, remplace les onglets pilotés par
 messages)* : la **session maître** (Opus avec Fable en conseiller, `/advisor`, consulté avant chaque lot
 et avant « fini » ; *Célian, 15/11/2026, remplace « Fable, qui orchestre seulement »*) et la **session avec Célian** (Opus :
-tests, relevés, bugs, planches ; prioritaire sur la machine).
+tests, relevés, bugs, planches ; prioritaire sur la machine). Les agents et workers d'un pilote ne comptent
+pas comme des sessions.
 
 **Je lance un agent sans demander quand la tâche se découpe** en morceaux indépendants, ou que
 c'est une lecture bruyante à isoler ; un travail qui s'écrit pas à pas reste dans la discussion
@@ -258,4 +260,4 @@ colonnes : testé réellement · seulement relu · invérifiable ici, et pourquo
 fichier. Un grep compte ce qu'il cherche, pas ce que ça veut dire. Une issue : `triage`, puis les
 labels du dépôt ; un ticket mesuré part en `implement`, un besoin flou en `grill-with-docs`.
 
-<!-- empreinte md5=8624a489fe99 — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
+<!-- empreinte md5=133fa0cd816e — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
