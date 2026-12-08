@@ -16,17 +16,24 @@ hors du dépôt, je les lis d'abord.
 
 ## Les agents
 
+**Tout pilote regroupe, sur toute machine** *(Célian, 08/12/2026, élargit à tous la règle du 02/11
+écrite pour la station)* : session maître, bot Orca et ses workers. Le pilote découpe le travail en lots
+délimités, plan compris, les confie à des agents (`opus` concevoir et relire, `sonnet` exécuter), récupère
+leur travail directement, relit chaque lot sur le diff **avant** tout contrôle, et regroupe les lots relus en
+branches d'ensemble d'environ 5 lots par zone : une fin de tranche et une PR par ensemble. Les lots sensibles
+(zones de `docs/securite/zones.json`) ont leur ensemble à part. Un worker livre sa branche au pilote : la fin
+de tranche et la PR sont celles de l'ensemble. Le plafond de 6 agents compte aussi les workers ; 4 au plus
+attendent le verrou de fin de tranche. Le pilote surveille à heure fixe (toutes les dix minutes : verrou, PR,
+dernier message) et arrête lui-même ce qui échoue deux fois sur le même contrôle. Un bot dont le dossier ne
+porte pas ce fichier le lit en entier avant de lancer un worker, et après chaque compaction. Un changement de
+l'outil de contrôle s'éprouve sur trois passages complets avant que le reste en dépende. Pourquoi : le 08/12,
+16 workers avec chacun sa PR et sa fin de tranche (environ 14 minutes, une seule à la fois, attente expirée à
+8 minutes) ont porté la charge à 222 et fait attendre l'un d'eux 2 heures.
+
 **Sur la station, deux sessions au plus** *(Célian, 02/11/2026, remplace les onglets pilotés par
 messages)* : la **session maître** (Opus avec Fable en conseiller, `/advisor`, consulté avant chaque lot
 et avant « fini » ; *Célian, 15/11/2026, remplace « Fable, qui orchestre seulement »*) et la **session avec Célian** (Opus :
-tests, relevés, bugs, planches ; prioritaire sur la machine). La maître ne pilote pas d'onglets : elle
-découpe le travail en lots délimités, plan compris, lance des sous-agents (`opus` concevoir et relire,
-`sonnet` exécuter), récupère leur travail directement, relit sur le diff **avant** tout contrôle, et
-regroupe les lots relus dans une branche d'ensemble : une seule fin de tranche, une seule PR. Elle
-surveille à heure fixe (toutes les dix minutes : verrou, PR, dernier message) et arrête elle-même ce qui
-échoue deux fois sur le même contrôle. Un changement de l'outil de contrôle s'éprouve sur trois passages
-complets avant que le reste en dépende. Pourquoi : le 02/11, quatre onglets qui s'attendaient par
-messages ont fusionné quatre lots le matin puis plus rien en trois heures.
+tests, relevés, bugs, planches ; prioritaire sur la machine).
 
 **Je lance un agent sans demander quand la tâche se découpe** en morceaux indépendants, ou que
 c'est une lecture bruyante à isoler ; un travail qui s'écrit pas à pas reste dans la discussion
@@ -247,4 +254,4 @@ colonnes : testé réellement · seulement relu · invérifiable ici, et pourquo
 fichier. Un grep compte ce qu'il cherche, pas ce que ça veut dire. Une issue : `triage`, puis les
 labels du dépôt ; un ticket mesuré part en `implement`, un besoin flou en `grill-with-docs`.
 
-<!-- empreinte md5=0c9d4913f3a4 — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
+<!-- empreinte md5=9e229570889b — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
