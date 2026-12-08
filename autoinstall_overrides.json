@@ -7,5 +7,9 @@
   "mb.asrock.appshop": {
     "manual": true,
     "url": "https://www.touslesdrivers.com/index.php?v_page=23&v_code=86093"
-  }
+  },
+  "mb.gigabyte.gcc": {
+    "url_direct": "https://download.gigabyte.com/FileList/Utility/GCC_26.11.19.01.zip"
+  },
+  "_sig": "scw3nCF4FNzwsV1Sy3hYY6gSE1k1E0Xo/36MPGepnXHbxVpZIWTbmWj/vf7S540havoFH2sfbGCNvdArWvaCBw=="
 }
