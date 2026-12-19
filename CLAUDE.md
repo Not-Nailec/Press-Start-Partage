@@ -24,7 +24,7 @@ hors du dépôt, je les lis d'abord.
 écrite pour la station)* : session maître, bot Orca et ses workers. Le pilote découpe le travail en lots
 délimités, plan compris, les confie à des agents (`opus` concevoir et relire, `sonnet` exécuter), récupère
 leur travail directement, relit chaque lot sur le diff **avant** tout contrôle, et regroupe les lots relus en
-branches d'ensemble d'environ 5 lots par zone : une fin de tranche et une PR par ensemble. Les lots sensibles
+branches d'ensemble d'environ 6 à 7 lots par zone : une fin de tranche et une PR par ensemble. Les lots sensibles
 (zones de `docs/securite/zones.json`) ont leur ensemble à part. Un worker livre sa branche au pilote : la fin
 de tranche et la PR sont celles de l'ensemble. Les workers comptent dans le plafond de 6 agents, et le
 pilote les compte lui-même (`garde-agents` ne les voit pas) ; 4 au plus
@@ -34,6 +34,17 @@ porte pas ce fichier le lit en entier avant de lancer un worker, et après chaqu
 l'outil de contrôle s'éprouve sur trois passages complets avant que le reste en dépende. Pourquoi : le 08/12,
 16 workers avec chacun sa PR et sa fin de tranche (environ 14 minutes, une seule à la fois, attente expirée à
 8 minutes) ont porté la charge à 222 et fait attendre l'un d'eux 2 heures.
+
+**Deux files de contrôle, le Mac et la station** *(Célian, 12/12/2026)*. Quand le pilote tient les deux
+machines, deux fins de tranche tournent en même temps, une par machine (le verrou est par machine) : on répartit
+des branches, jamais les contrôles d'une même branche. Va sur la station toute branche qui touche ce que le Mac
+saute (tests Python propres à Windows : fenêtre Win32, icacls, tube, kernel32, PressStartCpu.exe, signature), les
+moteurs, la compilation ou les pilotes, et les lots sensibles ; tout le reste peut passer sur le Mac. Les
+ensembles grossissent de 25 à 33 % (environ 6 à 7 lots au lieu de 5,
+arrondis au lot), quitte à réécrire un peu plus quand l'un d'eux ne
+passe pas. Deux branches passées en parallèle ne sont jamais testées ensemble : après la fusion de la première,
+la seconde repasse si elle partage un fichier avec elle. Pourquoi : le 12/12, les 36 contrôles ont tourné sur le
+Mac en environ 15 minutes (station : environ 14) et la PR #735 y a passé sa fin de tranche.
 
 **Sur la station, deux sessions au plus** *(Célian, 02/11/2026, remplace les onglets pilotés par
 messages)* : la **session maître** (Opus avec Fable en conseiller, `/advisor`, consulté avant chaque lot
@@ -51,10 +62,11 @@ j'attends une place, sans jamais poser la question à Célian ; aucun plafond pa
 17/11/2026, remplace « 3 en même temps » du 03/11)*.
 Lancés ensemble, les agents voient le même compte : pas plus que de places libres ; un agent de plus
 de deux heures sort du compte. Chaque agent s'annonce à Célian en une ligne (mission, modèle). Les
-routines cloud validées à leur création (Âge des tickets, Ménage, Recherche du soir, Journal de
-friction, Veille des skills) vont au bout, ne s'arrêtent que sur une décision de Célian (posée en fin de tour dans leur
+routines cloud validées à leur création (Âge des tickets, Ménage, Recherche du soir, Veille des
+skills) vont au bout, ne s'arrêtent que sur une décision de Célian (posée en fin de tour dans leur
 session cloud) et livrent sur une branche avec une PR au label `routine` : jamais `main`, jamais
 fusionnées par elles.
+*(Célian, 10/12/2026 : le journal de friction est retiré, les retours des testeurs le remplacent.)*
 
 ## Les cinq règles qui ne se rediscutent pas
 
@@ -180,9 +192,14 @@ fusionnées par elles.
   de tranche : `git push origin HEAD:sauvegarde/<nom>`, sans PR.
 - **Je fusionne moi-même** *(Célian, 07/10/2026)* : objectif rempli, code sans bug, règles intactes
   sauf si c'est le but (label `règles`), `code-review` passé, « fini quand » constaté. `garde-fusion` le
-  vérifie (procès-verbal, CI verte, suite aux bugs, « Fini quand ») ; filet touché : Célian fusionne.
+  vérifie (procès-verbal, CI verte, suite aux bugs, « Fini quand ») ; filet vert, je fusionne même s’il est touché ; rouge, Célian fusionne, sur le lien, la raison et la justification que je lui donne *(Célian, 11/12/2026, remplace « filet touché : Célian fusionne »)*.
   Il refuse toute commande qui cite la sous-commande de fusion : un texte qui la cite s'écrit par fichier.
   Une PR d'un autre dépôt se fusionne librement, sauf `ldlc-work`, jugé sous ces mêmes règles *(Célian, 21/10/2026)*.
+- **Branche supprimée dès la fusion, sans exception** *(Célian, 19/12/2026)* : qui fusionne une PR supprime aussitôt sa
+  copie de travail (`git worktree remove`) et sa branche locale (`git branch -d`), vérifie que la branche distante a
+  disparu (`git fetch --prune`), et le dit dans son compte rendu. Sa propre copie se retire en dernier geste
+  (`orca worktree rm --delete-branch`). Si git refuse, lire
+  `git log origin/main..<branche>` : vide, refaire depuis un `main` à jour ; sinon, envoyer d'abord ce travail.
 - **Un `main` cassé s'annule** par `git revert` du commit fautif, puis on corrige à froid.
 - **Un lot sensible se relit sur sa sécurité, dans la discussion, avant d'être poussé** (élévation,
   mise à jour, réseau, données envoyées ou reçues, secrets, pilotes, authentification) : les
@@ -260,4 +277,4 @@ colonnes : testé réellement · seulement relu · invérifiable ici, et pourquo
 fichier. Un grep compte ce qu'il cherche, pas ce que ça veut dire. Une issue : `triage`, puis les
 labels du dépôt ; un ticket mesuré part en `implement`, un besoin flou en `grill-with-docs`.
 
-<!-- empreinte md5=133fa0cd816e — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
+<!-- empreinte md5=0a84b9f7589c — source Press-Start/outils/claude/methode/CLAUDE.md, ne pas éditer ici -->
